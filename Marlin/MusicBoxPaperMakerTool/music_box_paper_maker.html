@@ -162,6 +162,17 @@
 
                 <div class="grid grid-cols-2 gap-2 text-xs">
                     <div>
+                        <label class="block text-[11px] text-slate-400 mb-1" for="param-pen-up">Pen Up (S)</label>
+                        <input type="number" id="param-pen-up" value="0" min="0" max="180" step="1" oninput="updateGCodePreview()" class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-300 font-mono">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] text-slate-400 mb-1" for="param-pen-down">Pen Down (S)</label>
+                        <input type="number" id="param-pen-down" value="90" min="0" max="180" step="1" oninput="updateGCodePreview()" class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-300 font-mono">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2 text-xs">
+                    <div>
                         <label class="block text-[11px] text-slate-400 mb-1" title="Speed of paper feed relative to tempo">Feed Speed (mm/s)</label>
                         <input type="number" id="param-speed" value="20" min="5" max="100" step="1" oninput="updateParameters()" class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-cyan-300 font-mono focus:border-cyan-500">
                     </div>
@@ -173,6 +184,21 @@
                 <div>
                     <label class="block text-[11px] text-slate-400 mb-1" title="Distance from the X minimum endstop to the first note track">X Offset from Limit (mm)</label>
                     <input type="number" id="param-x-offset" value="0" min="0" max="22" step="0.5" oninput="updateGCodePreview()" class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-300 font-mono">
+                </div>
+            </div>
+
+            <!-- OPTIONAL TITLE PLOT -->
+            <div class="p-3.5 border-b border-slate-800 space-y-3">
+                <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                    <i data-lucide="type" class="w-3.5 h-3.5 text-cyan-400"></i> Strip Title
+                </h2>
+                <label class="flex items-center gap-1.5 text-[11px] text-slate-300 cursor-pointer">
+                    <input type="checkbox" id="param-title-enabled" onchange="updateStats(); updateGCodePreview()" class="accent-cyan-500 rounded">
+                    <span>Plot title with pen writer</span>
+                </label>
+                <div>
+                    <label class="block text-[11px] text-slate-400 mb-1" for="param-title">Music Title</label>
+                    <input type="text" id="param-title" maxlength="40" oninput="updateStats(); updateGCodePreview()" class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-300">
                 </div>
             </div>
 
@@ -322,6 +348,27 @@
     <script>
         // Physical paper order from top to bottom.
         const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+        const TITLE_GLYPHS = {
+            A: ["010", "101", "111", "101", "101"], B: ["110", "101", "110", "101", "110"],
+            C: ["011", "100", "100", "100", "011"], D: ["110", "101", "101", "101", "110"],
+            E: ["111", "100", "110", "100", "111"], F: ["111", "100", "110", "100", "100"],
+            G: ["011", "100", "101", "101", "011"], H: ["101", "101", "111", "101", "101"],
+            I: ["111", "010", "010", "010", "111"], J: ["001", "001", "001", "101", "010"],
+            K: ["101", "101", "110", "101", "101"], L: ["100", "100", "100", "100", "111"],
+            M: ["101", "111", "111", "101", "101"], N: ["101", "111", "111", "111", "101"],
+            O: ["010", "101", "101", "101", "010"], P: ["110", "101", "110", "100", "100"],
+            Q: ["010", "101", "101", "111", "011"], R: ["110", "101", "110", "101", "101"],
+            S: ["011", "100", "010", "001", "110"], T: ["111", "010", "010", "010", "010"],
+            U: ["101", "101", "101", "101", "111"], V: ["101", "101", "101", "101", "010"],
+            W: ["101", "101", "111", "111", "101"], X: ["101", "101", "010", "101", "101"],
+            Y: ["101", "101", "010", "010", "010"], Z: ["111", "001", "010", "100", "111"],
+            0: ["111", "101", "101", "101", "111"], 1: ["010", "110", "010", "010", "111"],
+            2: ["110", "001", "010", "100", "111"], 3: ["110", "001", "010", "001", "110"],
+            4: ["101", "101", "111", "001", "001"], 5: ["111", "100", "110", "001", "110"],
+            6: ["011", "100", "110", "101", "010"], 7: ["111", "001", "010", "010", "010"],
+            8: ["010", "101", "010", "101", "010"], 9: ["010", "101", "011", "001", "110"],
+            "-": ["000", "000", "111", "000", "000"], " ": ["000", "000", "000", "000", "000"]
+        };
         function midiToNoteName(midi) {
             const octave = Math.floor(midi / 12) - 1;
             const name = NOTE_NAMES[midi % 12];
@@ -546,10 +593,47 @@
             const playableHoles = appState.holes.filter(h => isPlayableMusicBoxNote(h.note));
             document.getElementById('stat-total-holes').innerText = playableHoles.length;
             const maxLen = playableHoles.reduce((max, h) => Math.max(max, h.x), 100);
-            appState.stripLengthMM = Math.ceil(maxLen + 20);
+            appState.stripLengthMM = Math.ceil(maxLen + getTitlePlot(0).leadInLength + 20);
             document.getElementById('stat-strip-length').innerText = `${appState.stripLengthMM.toFixed(1)} mm`;
             const durationSec = appState.stripLengthMM / appState.params.speed;
             document.getElementById('stat-duration').innerText = `${durationSec.toFixed(1)}s`;
+        }
+
+        function getTitlePlot(xOffset) {
+            const enabled = document.getElementById('param-title-enabled').checked;
+            const title = document.getElementById('param-title').value
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .toUpperCase()
+                .replace(/[^A-Z0-9 -]/g, ' ')
+                .replace(/\s+/g, ' ')
+                .trim()
+                .slice(0, 40);
+            if (!enabled || !title) return { text: '', leadInLength: 0, strokes: [] };
+
+            const characterPitch = 4;
+            const strokes = [];
+            [...title].forEach((character, characterIndex) => {
+                const glyph = TITLE_GLYPHS[character] || TITLE_GLYPHS[' '];
+                glyph.forEach((row, rowIndex) => {
+                    let column = 0;
+                    while (column < row.length) {
+                        if (row[column] !== '1') {
+                            column++;
+                            continue;
+                        }
+                        const startColumn = column;
+                        while (column < row.length && row[column] === '1') column++;
+                        strokes.push({
+                            x: xOffset + (4 - rowIndex) * 1.25,
+                            startY: characterIndex * characterPitch + startColumn + 0.1,
+                            endY: characterIndex * characterPitch + column - 0.1
+                        });
+                    }
+                });
+            });
+
+            return { text: title, leadInLength: title.length * characterPitch + 2, strokes };
         }
 
         function clearAllHoles() {
@@ -616,6 +700,13 @@
         function handleFileSelect(event) {
             const file = event.target.files[0];
             if (!file) return;
+
+            document.getElementById('param-title').value = file.name
+                .replace(/\.[^.]+$/, '')
+                .replace(/[_-]+/g, ' ')
+                .slice(0, 40);
+            updateStats();
+            updateGCodePreview();
 
             const reader = new FileReader();
             reader.onload = function(e) {
@@ -996,11 +1087,14 @@
         function updateGCodePreview() {
             const releaseAngle = parseInt(document.getElementById('param-punch-release').value, 10) || 0;
             const engageAngle = parseInt(document.getElementById('param-punch-engage').value, 10) || 0;
+            const penUpAngle = parseInt(document.getElementById('param-pen-up').value, 10) || 0;
+            const penDownAngle = parseInt(document.getElementById('param-pen-down').value, 10) || 0;
             const feedXY = parseInt(document.getElementById('param-feed-xy').value, 10) || 1200;
             const configuredOffset = parseFloat(document.getElementById('param-x-offset').value);
             const xOffset = Number.isFinite(configuredOffset)
                 ? Math.min(MAX_X_LIMIT_OFFSET_MM, Math.max(0, configuredOffset))
                 : 10;
+            const titlePlot = getTitlePlot(xOffset);
 
             let gcode = [];
             gcode.push("; Music-box paper-strip punch program");
@@ -1014,6 +1108,23 @@
             gcode.push("G4 P300 ; Allow servo travel");
             gcode.push("");
 
+            if (titlePlot.text) {
+                gcode.push(`; Plot title "${titlePlot.text}" at 5 mm height`);
+                gcode.push(`M280 P0 S${penUpAngle} ; Lift pen`);
+                gcode.push("G4 P300 ; Allow servo travel");
+                titlePlot.strokes.forEach(stroke => {
+                    gcode.push(`G1 X${stroke.x.toFixed(3)} Y${stroke.startY.toFixed(3)} F${feedXY} ; Pen-up travel`);
+                    gcode.push("M400 ; Wait for XY motion to finish");
+                    gcode.push(`M280 P0 S${penDownAngle} ; Lower pen`);
+                    gcode.push("G4 P300 ; Allow servo travel");
+                    gcode.push(`G1 Y${stroke.endY.toFixed(3)} F${feedXY} ; Draw title stroke`);
+                    gcode.push("M400 ; Wait for XY motion to finish");
+                    gcode.push(`M280 P0 S${penUpAngle} ; Lift pen`);
+                    gcode.push("G4 P300 ; Allow servo travel");
+                });
+                gcode.push("");
+            }
+
             // Paper advances along Y; note position selects X across the strip.
             const sortedHoles = appState.holes.filter(h => isPlayableMusicBoxNote(h.note)).sort((a, b) => a.x - b.x);
 
@@ -1021,7 +1132,7 @@
                 const noteIndex = MUSIC_BOX_NOTES.indexOf(h.note);
                 const noteX = xOffset + noteIndex * NOTE_TRACK_SPACING_MM;
                 gcode.push(`; Hole ${idx + 1}: Note ${midiToNoteName(h.note)} (MIDI ${h.note})`);
-                gcode.push(`G1 X${noteX.toFixed(3)} Y${h.x.toFixed(3)} F${feedXY}`);
+                gcode.push(`G1 X${noteX.toFixed(3)} Y${(h.x + titlePlot.leadInLength).toFixed(3)} F${feedXY}`);
                 gcode.push("M400 ; Wait for XY motion to finish");
                 gcode.push(`M280 P1 S${engageAngle} ; Punch`);
                 gcode.push("G4 P300 ; Allow servo travel");
