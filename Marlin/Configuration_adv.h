@@ -4378,8 +4378,8 @@
   #if PIN_EXISTS(BUTTON1)
     #define BUTTON1_HIT_STATE     LOW       // State of the triggered button. NC=LOW. NO=HIGH.
     #define BUTTON1_WHEN_PRINTING false     // Button allowed to trigger during printing?
-    #define BUTTON1_GCODE         "G91\nG1 X5 F1200\nG90"
-    #define BUTTON1_DESC          "X +"
+    #define BUTTON1_GCODE         "G91\nG1 Y5 F1200\nG90"
+    #define BUTTON1_DESC          "Y +"
     //#define BUTTON1_IMMEDIATE             // Skip the queue and execute immediately. Rarely needed.
   #endif
 
@@ -4387,8 +4387,8 @@
   #if PIN_EXISTS(BUTTON2)
     #define BUTTON2_HIT_STATE     LOW
     #define BUTTON2_WHEN_PRINTING false
-    #define BUTTON2_GCODE         "G91\nG1 X-5 F1200\nG90"
-    #define BUTTON2_DESC          "X -"
+    #define BUTTON2_GCODE         "G91\nG1 Y-5 F1200\nG90"
+    #define BUTTON2_DESC          "Y -"
     //#define BUTTON2_IMMEDIATE
   #endif
 

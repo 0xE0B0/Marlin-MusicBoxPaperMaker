@@ -6,13 +6,13 @@ XY plotter with hole punch for 70 mm paper strips for mechanical music boxes.
 
 - Controller: Creality Melzi v1.1.4 (ATmega1284P).
 - The stock CR-10 LCD and SD slot provide standalone job selection.
-- Servo 0 lifts a pen for writing infos on the paper strip.
+- X spans the strip width and selects the note/pitch track. Y runs along the
+  strip and sets each note's position in the sequence.
+- Servo 0 lifts a pen for writing notes on the paper strip.
 - Servo 1 actuates the 2mm punch pin.
-- X and Y are the physical motion axes using steppers. E is enabled only for runout support; no E motor or heater is used.
-- X motor features endstop input for homing. Set the paper origin with `G92 Y0`.
-- Two active-low buttons jog X in forward or backward direction for manual paper loading. They use the Y-STOP and Z-STOP inputs and are disabled during SD jobs.
-- The active-low freeze switch holds step pulses while pressed and resumes motion on release; it does not pause SD command processing or queued servo commands.
-- The active-low paper-out sensor pauses an SD job with `M25`; resume from the LCD after reloading the paper.
+- The Y feed speed determines playback timing along the strip.
+- The interface includes an LCD/SD reader, two paper-feed buttons, a freeze
+  switch, and a paper-out sensor.
 
 ## Pin Mapping
 
@@ -26,8 +26,8 @@ Pin numbers are Marlin's ATmega1284P digital pins.
 | Y direction | 23 | Y driver socket | |
 | X/Y enable | 14 | X/Y driver sockets | Shared enable signal |
 | X minimum limit | 18 | X-STOP | Only axis limit switch |
-| X positive jog button | 19 | Y-STOP | Repurposed; Y homing disabled |
-| X negative jog button | 20 | Z-STOP | Repurposed; Z homing disabled |
+| Y positive paper-feed button | 19 | Y-STOP | Repurposed; Y homing disabled |
+| Y negative paper-feed button | 20 | Z-STOP | Repurposed; Z homing disabled |
 | Freeze / unfreeze switch | 24 | Hotend thermistor input | Temperature sensing disabled |
 | Paper-out sensor | 25 | Bed thermistor input | Temperature sensing disabled |
 | Servo 0, pen lift | 27 | EXP1 pin 1 | Beeper signal; buzzer unavailable |
@@ -43,8 +43,8 @@ Pin numbers are Marlin's ATmega1284P digital pins.
 ## Controls and G-code
 
 - Select and start SD jobs with the LCD encoder.
-- Jog buttons issue repeated 5 mm X moves at `F1200`; they are disabled during
-   SD jobs. The Y/Z endstop sockets are repurposed, so Y/Z homing is disabled.
+- Jog buttons issue repeated 5 mm Y moves at `F1200` to feed or reverse the
+   strip. They are disabled during SD jobs.
 - Servo commands: `M280 P0 S<angle>` for the pen and `M280 P1 S<angle>` for
    the punch. Synchronize queued motion with `M400`; allow the configured
    300 ms servo travel time where needed.
@@ -52,10 +52,22 @@ Pin numbers are Marlin's ATmega1284P digital pins.
    release. It does not pause SD command processing or servo commands.
 - Paper-out (pin 25, active-low) runs `M25` to pause an SD job. Resume from the
    LCD after restoring the paper. Adjust `FIL_RUNOUT_STATE` for sensor polarity.
-- Start jobs with `G28 X` and `G92 Y0`. Do not issue unqualified `G28`, Z moves,
-   or E moves.
+- G-code coordinates are X = note track and Y = position along the strip. Do
+   not issue Z or E moves.
 
-## Steps/mm Calibration
+## Setup and Calibration
+
+- X homes against the X endstop. Y has no endstop, so home X with `G28 X` and
+   set the paper's starting position with `G92 Y0` for each strip. Do not issue
+   an unqualified `G28`; Y/Z endstop sockets are assigned to the buttons.
+- `INVERT_Y_DIR` is currently `true`. With the paper secured, command a short,
+   slow Y+ move and verify it feeds toward the punch. Change the setting if it
+   moves the strip the wrong way.
+- `X_BED_SIZE` is 80 mm and X min/max software endstops remain enabled. Y min
+   and max software endstops are disabled independently. `Y_BED_SIZE` is
+   10,000 mm (10 m) nominal geometry, not an enforced Y travel limit. Y travel
+   is unbounded by firmware software endstops, so use the machine's physical
+   limits. Y has no endstop; its position starts from the manually set `Y0`.
 
 `DEFAULT_AXIS_STEPS_PER_UNIT` in `Marlin/Configuration.h` sets X, Y, Z, E0
 steps/mm. Current values are `{ 80, 80, 400, 500 }`; calibrate X and Y before
@@ -74,7 +86,7 @@ production use.
 ## Wiring and Safety
 
 - Jog buttons and freeze switch connect their signal pin to ground; all are
-  active-low. 
+   active-low.
 - Connect the paper out sensor to pin 25.
 - Pins 24/25 are thermistor inputs repurposed as digital inputs; both
   temperature sensors are disabled.
