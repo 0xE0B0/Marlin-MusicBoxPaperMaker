@@ -1,0 +1,1375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Music Box Paper Maker</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,300;0,400;0,600;0,800;1,400&family=Inter:wght@300;400;500;600;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0b0f19;
+            color: #cbd5e1;
+        }
+        .font-mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        /* Custom scrollbars */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+        .strip-canvas-container {
+            cursor: crosshair;
+        }
+        .tab-btn.active {
+            border-bottom: 2px solid #06b6d4;
+            color: #22d3ee;
+            background-color: rgba(6, 182, 212, 0.1);
+        }
+    </style>
+</head>
+<body class="h-screen flex flex-col overflow-hidden select-none" onkeydown="handleKeyDown(event)">
+
+    <!-- TOP HEADER -->
+    <header class="bg-slate-900 border-b border-slate-800 px-4 py-2.5 flex items-center justify-between shrink-0">
+        <div class="flex items-center space-x-3">
+            <div class="p-2 bg-cyan-950 border border-cyan-500/30 rounded-lg text-cyan-400">
+                <i data-lucide="disc-3" class="w-6 h-6 animate-spin-slow"></i>
+            </div>
+            <div>
+                <h1 class="text-base font-bold text-slate-100 flex items-center gap-2">
+                    Music Box Paper Maker
+                </h1>
+                <p class="text-xs text-slate-400">Paper Strip Punch Editor & G-Code Generator</p>
+            </div>
+        </div>
+
+        <!-- Mode Toggle & Action Buttons -->
+        <div class="flex items-center space-x-3">
+            <label class="cursor-pointer bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-1.5 rounded-lg border border-slate-700 text-xs font-medium flex items-center gap-1.5 transition">
+                <i data-lucide="file-up" class="w-4 h-4 text-cyan-400"></i> Open MIDI File
+                <input type="file" id="midi-file-input" accept=".mid,.midi" class="hidden" onchange="handleFileSelect(event)">
+            </label>
+
+            <div class="flex items-center space-x-1.5">
+                <button onclick="loadScaleExample()" class="bg-slate-800/80 hover:bg-slate-700 text-slate-300 px-2.5 py-1.5 rounded-lg border border-slate-700/80 text-xs font-medium flex items-center gap-1.5">
+                    <i data-lucide="music-2" class="w-3.5 h-3.5 text-emerald-400"></i> C Major Up/Down
+                </button>
+                <button onclick="clearAllHoles()" class="bg-rose-950/40 hover:bg-rose-900/60 text-rose-300 border border-rose-800/50 px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center justify-center gap-1.5 transition">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Clear Strip
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- MAIN APP CONTENT (SIDEBAR + WORKSPACE) -->
+    <div class="flex-1 flex overflow-hidden">
+        
+        <!-- LEFT SIDEBAR: PARAMETERS & CNC CONTROL -->
+        <aside class="w-80 bg-slate-900/95 border-r border-slate-800 flex flex-col shrink-0 overflow-y-auto">
+            
+            <!-- CONNECTION PANEL -->
+            <div class="p-3.5 border-b border-slate-800 bg-slate-950/40">
+                <div class="flex items-center justify-between mb-2">
+                    <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                        <i data-lucide="cpu" class="w-3.5 h-3.5 text-cyan-400"></i> Machine Interface
+                    </h2>
+                    <span id="conn-status-badge" class="px-2 py-0.5 text-[10px] font-bold rounded-full bg-rose-950/80 text-rose-400 border border-rose-800/50">
+                        OFFLINE
+                    </span>
+                </div>
+                <div class="grid grid-cols-1 gap-2 text-xs mb-2.5">
+                    <div>
+                        <label class="block text-[11px] text-slate-400 mb-1">Baud Rate</label>
+                        <select id="baud-rate" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-slate-200 focus:outline-none focus:border-cyan-500">
+                            <option value="115200">115200</option>
+                            <option value="57600">57600</option>
+                            <option value="38400">38400</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <div class="flex gap-2">
+                    <button id="connect-btn" onclick="toggleConnect()" class="flex-1 bg-cyan-600 hover:bg-cyan-500 text-slate-950 font-bold py-1.5 px-3 rounded text-xs transition flex items-center justify-center gap-1.5 shadow">
+                        <i data-lucide="power" class="w-3.5 h-3.5"></i> Connect Marlin
+                    </button>
+                    <button id="send-gcode-btn" onclick="startGrblSend()" disabled class="flex-1 bg-slate-800 text-slate-500 font-bold py-1.5 px-3 rounded text-xs transition flex items-center justify-center gap-1.5 cursor-not-allowed border border-slate-700">
+                        <i data-lucide="send" class="w-3.5 h-3.5"></i> Send G-Code
+                    </button>
+                </div>
+
+                <!-- Progress Bar -->
+                <div class="mt-2.5">
+                    <div class="flex justify-between text-[10px] text-slate-400 mb-1">
+                        <span>Streaming Status</span>
+                        <span id="send-progress-percent">0%</span>
+                    </div>
+                    <div class="w-full bg-slate-900 h-1.5 rounded-full overflow-hidden border border-slate-800">
+                        <div id="send-progress-bar" class="bg-cyan-400 h-full w-0 transition-all duration-100"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TRANSPOSE -->
+            <div class="p-3.5 border-b border-slate-800 space-y-3">
+                <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                    <i data-lucide="sliders" class="w-3.5 h-3.5 text-cyan-400"></i> Transpose
+                </h2>
+
+                <div>
+                    <label class="block text-[11px] text-slate-400 mb-1">Transpose (Semitones)</label>
+                    <input type="number" id="param-transpose" value="0" min="-24" max="24" step="1" oninput="updateParameters()" class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-cyan-300 font-mono focus:border-cyan-500">
+                </div>
+                <label class="flex items-center gap-1.5 text-[11px] text-slate-300 cursor-pointer">
+                    <input type="checkbox" id="transpose-octave-fallback" checked onchange="updateParameters()" class="accent-cyan-500 rounded">
+                    <span>Use another octave for missing notes</span>
+                </label>
+
+            </div>
+
+            <!-- MACHINE SETTINGS -->
+            <div class="p-3.5 border-b border-slate-800 space-y-3">
+                <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                    <i data-lucide="settings-2" class="w-3.5 h-3.5 text-cyan-400"></i> Machine Settings
+                </h2>
+
+                <div class="grid grid-cols-2 gap-2 text-xs">
+                    <div>
+                        <label class="block text-[11px] text-slate-400 mb-1">Punch Release Angle (S)</label>
+                        <input type="number" id="param-punch-release" value="0" min="0" max="180" step="1" oninput="updateGCodePreview()" class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-300 font-mono">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] text-slate-400 mb-1">Punch Engage Angle (S)</label>
+                        <input type="number" id="param-punch-engage" value="90" min="0" max="180" step="1" oninput="updateGCodePreview()" class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-300 font-mono">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2 text-xs">
+                    <div>
+                        <label class="block text-[11px] text-slate-400 mb-1" title="Speed of paper feed relative to tempo">Feed Speed (mm/s)</label>
+                        <input type="number" id="param-speed" value="20" min="5" max="100" step="1" oninput="updateParameters()" class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-cyan-300 font-mono focus:border-cyan-500">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] text-slate-400 mb-1">XY Feed Rate (mm/min)</label>
+                        <input type="number" id="param-feed-xy" value="1200" min="100" max="10000" step="100" oninput="updateGCodePreview()" class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-300 font-mono">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-[11px] text-slate-400 mb-1" title="Distance from the X minimum endstop to the first note track">X Offset from Limit (mm)</label>
+                    <input type="number" id="param-x-offset" value="0" min="0" max="22" step="0.5" oninput="updateGCodePreview()" class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-300 font-mono">
+                </div>
+            </div>
+
+            <!-- STATISTICS SUMMARY -->
+            <div class="p-3.5 flex-1 bg-slate-950/20 text-xs space-y-2">
+                <div class="flex justify-between items-center text-slate-400">
+                    <span>Total Holes:</span>
+                    <span id="stat-total-holes" class="font-mono text-cyan-400 font-semibold">0</span>
+                </div>
+                <div class="flex justify-between items-center text-slate-400">
+                    <span>Strip Length:</span>
+                    <span id="stat-strip-length" class="font-mono text-cyan-400 font-semibold">0 mm</span>
+                </div>
+                <div class="flex justify-between items-center text-slate-400">
+                    <span>Estimated Duration:</span>
+                    <span id="stat-duration" class="font-mono text-slate-300">0s</span>
+                </div>
+                
+            </div>
+
+        </aside>
+
+        <!-- CENTER WORKSPACE: CANVAS + OUTPUT TABS -->
+        <main class="flex-1 flex flex-col overflow-hidden bg-slate-950">
+
+            <!-- VERTICAL STRIP VISUALIZER SECTION (60% height) -->
+            <div class="h-[60%] border-b border-slate-800 flex flex-col bg-slate-900/40 relative">
+                
+                <!-- Canvas Toolbar with Audio Controls -->
+                <div class="h-10 border-b border-slate-800/80 px-3 flex items-center justify-between text-xs bg-slate-900/80 z-20 gap-2">
+                    <div class="flex items-center space-x-2 shrink-0">
+                        <!-- AUDIO PLAYBACK CONTROLS -->
+                        <div class="flex items-center space-x-1 bg-slate-950 px-1.5 py-1 rounded-lg border border-slate-800 shrink-0">
+                            <button onclick="rewindAudio()" title="Rewind to Start" class="p-1 hover:bg-slate-800 text-slate-300 hover:text-cyan-400 rounded transition">
+                                <i data-lucide="rewind" class="w-3.5 h-3.5"></i>
+                            </button>
+                            <button id="play-pause-btn" onclick="toggleAudioPlayback()" title="Play / Pause, Use Feedrate setting to control playback speed" class="px-1.5 py-0.5 bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-bold rounded flex items-center gap-1 transition text-[11px] shrink-0">
+                                <i data-lucide="play" class="w-3 h-3 fill-current"></i> Play
+                            </button>
+                            <span id="playhead-timer" class="text-[11px] font-mono text-cyan-400 ml-1 min-w-[42px] shrink-0">0.0s</span>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center space-x-2 shrink-0">
+                        <!-- Auto-Scroll Toggle -->
+                        <label class="flex items-center space-x-1.5 text-[11px] text-slate-300 cursor-pointer shrink-0">
+                            <input type="checkbox" id="auto-scroll-toggle" checked class="accent-cyan-500 rounded">
+                            <span class="whitespace-nowrap">Auto-Scroll</span>
+                        </label>
+                        <label class="flex items-center space-x-1.5 text-[11px] text-slate-300 cursor-pointer shrink-0">
+                            <input type="checkbox" id="continuous-play-toggle" class="accent-cyan-500 rounded">
+                            <span class="whitespace-nowrap">Continuous Play</span>
+                        </label>
+
+                        <div class="flex items-center space-x-1 bg-slate-950 rounded border border-slate-800 px-1 py-0.5 shrink-0">
+                            <button onclick="adjustZoom(-0.2)" class="p-1 hover:text-cyan-400 text-slate-400"><i data-lucide="zoom-out" class="w-3.5 h-3.5"></i></button>
+                            <span id="zoom-level-text" class="text-[11px] font-mono text-slate-300 w-9 text-center">100%</span>
+                            <button onclick="adjustZoom(0.2)" class="p-1 hover:text-cyan-400 text-slate-400"><i data-lucide="zoom-in" class="w-3.5 h-3.5"></i></button>
+                        </div>
+
+                        <!-- Realtime cursor readouts with static width to prevent layout flicker -->
+                        <div class="text-[11px] font-mono bg-slate-950 px-2 py-0.5 rounded border border-slate-800 text-slate-400 flex items-center gap-1 shrink-0 whitespace-nowrap">
+                            <span>Pos:</span>
+                            <span id="hover-x" class="text-cyan-400 inline-block w-[40px] text-right">0.0</span>
+                            <span>mm | Pitch:</span>
+                            <span id="hover-note" class="text-amber-400 inline-block w-[32px] text-center">--</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- CANVAS WRAPPER WITH TOP STICKY NOTE LABELS & VERTICAL SCROLL -->
+                <div class="flex-1 flex flex-col relative overflow-hidden bg-slate-950">
+                    
+                    <!-- Top Sticky Labels for the Physical Note Order -->
+                    <div id="sticky-note-labels-top" class="h-7 bg-slate-900 border-b border-slate-800 flex items-center justify-between text-[10px] font-mono text-slate-400 shrink-0 z-10 select-none shadow-md">
+                        <!-- Populated by JS -->
+                    </div>
+
+                    <!-- Canvas Area + Right Vertical Scrollbar Slider -->
+                    <div class="flex-1 flex overflow-hidden relative">
+                        <!-- Vertically Scrollable Canvas Container (Full Width) -->
+                        <div id="canvas-scroll-container" class="flex-1 overflow-y-auto overflow-x-hidden strip-canvas-container relative bg-slate-950 w-full" onmousemove="handleCanvasMouseMove(event)" onclick="handleCanvasClick(event)">
+                            <canvas id="stripCanvas" class="block w-full" tabindex="0"></canvas>
+                        </div>
+
+                        <!-- VERTICAL SCROLL SLIDER (Positioned vertically on the right side) -->
+                        <div class="w-7 bg-slate-900 border-l border-slate-800 flex flex-col items-center justify-between py-2 shrink-0 z-10">
+                            <i data-lucide="chevron-up" class="w-3.5 h-3.5 text-slate-500 shrink-0"></i>
+                            <div class="flex-1 flex items-center justify-center my-2 relative w-full h-full">
+                                <input type="range" id="strip-scroll-slider" min="0" max="100" value="0" oninput="onScrollSliderChange(this.value)" class="accent-cyan-500 h-full w-1.5 bg-slate-800 rounded-lg cursor-pointer" style="writing-mode: vertical-lr; direction: ltr;">
+                            </div>
+                            <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-500 shrink-0"></i>
+                        </div>
+                    </div>
+
+                </div>
+
+            </div>
+
+            <!-- LOWER TABBED INTERFACE: G-CODE, CONSOLE -->
+            <div class="flex-1 flex flex-col overflow-hidden bg-slate-950">
+                
+                <!-- Tab Navigation -->
+                <div class="flex items-center justify-between border-b border-slate-800 bg-slate-900/90 px-4 shrink-0">
+                    <div class="flex space-x-1 text-xs">
+                        <button onclick="switchTab('gcode')" id="tab-btn-gcode" class="tab-btn active px-4 py-2.5 font-medium text-slate-300 transition flex items-center gap-1.5">
+                            <i data-lucide="code" class="w-3.5 h-3.5"></i> Generated G-Code
+                        </button>
+                        <button onclick="switchTab('serial')" id="tab-btn-serial" class="tab-btn px-4 py-2.5 font-medium text-slate-400 hover:text-slate-200 transition flex items-center gap-1.5">
+                            <i data-lucide="terminal" class="w-3.5 h-3.5"></i> Console
+                        </button>
+                    </div>
+
+                    <div class="flex items-center space-x-2">
+                        <button onclick="copyCurrentTabContent()" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 px-2.5 py-1 rounded border border-slate-700 flex items-center gap-1">
+                            <i data-lucide="copy" class="w-3 h-3"></i> Copy
+                        </button>
+                        <button onclick="downloadGCode()" class="text-xs bg-cyan-950 hover:bg-cyan-900 text-cyan-300 border border-cyan-700/50 px-2.5 py-1 rounded flex items-center gap-1 font-medium">
+                            <i data-lucide="download" class="w-3 h-3"></i> Export G-Code
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Tab Panels -->
+                <div class="flex-1 overflow-hidden relative">
+                    <!-- G-Code Tab -->
+                    <div id="tab-content-gcode" class="absolute inset-0 p-3 overflow-auto font-mono text-xs text-emerald-400 bg-slate-950 whitespace-pre"></div>
+                    
+                    <!-- Serial Console Tab -->
+                    <div id="tab-content-serial" class="absolute inset-0 p-3 overflow-auto font-mono text-xs text-cyan-300 bg-slate-950 hidden flex flex-col justify-between">
+                        <div id="serial-terminal-log" class="flex-1 overflow-y-auto space-y-1 mb-2">
+                            <div class="text-slate-500">[System] Marlin serial console ready. Connect to select the controller.</div>
+                        </div>
+                        <div class="flex gap-2 shrink-0">
+                            <input type="text" id="manual-gcode-input" placeholder="Enter a Marlin command (e.g., G28 X, G92 Y0)..." onkeydown="if(event.key==='Enter') sendManualGcodeCommand()" class="flex-1 bg-slate-900 border border-slate-700 rounded px-2.5 py-1 text-slate-200 focus:outline-none focus:border-cyan-500">
+                            <button onclick="sendManualGcodeCommand()" class="bg-cyan-600 hover:bg-cyan-500 text-slate-950 font-bold px-3 py-1 rounded">Send</button>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+        </main>
+    </div>
+
+    <!-- JAVASCRIPT LOGIC & SYNTHESIZER ENGINE -->
+    <script>
+        // Physical paper order from top to bottom.
+        const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+        function midiToNoteName(midi) {
+            const octave = Math.floor(midi / 12) - 1;
+            const name = NOTE_NAMES[midi % 12];
+            return `${name}${octave}`;
+        }
+
+        const MUSIC_BOX_NOTES = [93, 91, 89, 88, 87, 86, 85, 84, 83, 82, 81, 80, 79, 78, 77, 76, 75, 74, 73, 72, 71, 70, 69, 67, 65, 64, 62, 60, 55, 53];
+        const MIN_MUSIC_BOX_NOTE = Math.min(...MUSIC_BOX_NOTES);
+        const MAX_MUSIC_BOX_NOTE = Math.max(...MUSIC_BOX_NOTES);
+        const PAPER_STRIP_WIDTH_MM = 70;
+        const NOTE_TRACK_SPACING_MM = 2;
+        const MAX_X_LIMIT_OFFSET_MM = 22;
+        const isPlayableMusicBoxNote = note => MUSIC_BOX_NOTES.includes(note);
+        function findPlayableOctave(note, allowOctaveShift) {
+            if (isPlayableMusicBoxNote(note)) return note;
+            if (!allowOctaveShift) return null;
+
+            const maxOctaveShift = Math.ceil((MAX_MUSIC_BOX_NOTE - MIN_MUSIC_BOX_NOTE) / 12) + 1;
+            for (let octaveShift = 0; octaveShift <= maxOctaveShift; octaveShift++) {
+                const candidates = octaveShift === 0
+                    ? [note]
+                    : [note + octaveShift * 12, note - octaveShift * 12];
+                const playableNote = candidates.find(candidate =>
+                    candidate >= MIN_MUSIC_BOX_NOTE &&
+                    candidate <= MAX_MUSIC_BOX_NOTE &&
+                    isPlayableMusicBoxNote(candidate)
+                );
+                if (playableNote !== undefined) return playableNote;
+            }
+            return null;
+        }
+
+        // State variables
+        let appState = {
+            holes: [], // Array of {x, y, note, time, rawNote}
+            selectedHoleIndex: -1, // Index of selected note
+            zoom: 1.0,
+            stripLengthMM: 300,
+            params: {
+                speed: 20,
+                transpose: 0,
+                octaveFallback: true,
+                safeZ: 3.0,
+                punchZ: -4.5,
+                feedXY: 3000,
+                feedZ: 1200
+            },
+            isConnected: false,
+            isSending: false,
+            activeTab: 'gcode'
+        };
+        let marlinPort = null;
+        let marlinReader = null;
+        let marlinWriter = null;
+        let marlinPendingAck = null;
+
+        // Selection / Loop Range State
+        let loopRange = null; // { startTime, endTime } or null
+        let isShiftSelecting = false;
+        let shiftSelectStartTime = 0;
+        let shiftSelectMoved = false;
+
+        // Audio State
+        let audioCtx = null;
+        let isPlaying = false;
+        let playbackStartTime = 0;
+        let playbackPauseOffset = 0;
+        let animationFrameId = null;
+        let playedHoleSet = new Set();
+
+        // Window load initialization
+        window.onload = function() {
+            lucide.createIcons();
+            appState.params.speed = parseFloat(document.getElementById('param-speed').value) || 20;
+            appState.params.transpose = parseInt(document.getElementById('param-transpose').value, 10) || 0;
+            appState.params.octaveFallback = document.getElementById('transpose-octave-fallback').checked;
+            buildTopNoteLabels();
+            loadScaleExample();
+            switchTab('gcode');
+
+            // Synchronize scroll slider with container scrolling
+            const container = document.getElementById('canvas-scroll-container');
+            if (container) {
+                container.addEventListener('scroll', () => {
+                    const maxScroll = container.scrollHeight - container.clientHeight;
+                    if (maxScroll > 0) {
+                        const slider = document.getElementById('strip-scroll-slider');
+                        if (slider) slider.value = (container.scrollTop / maxScroll) * 100;
+                    }
+                });
+            }
+        };
+
+        // Keyboard Navigation & Delete for Selected Hole
+        function handleKeyDown(event) {
+            if (appState.selectedHoleIndex === -1) return;
+
+            // Delete / Backspace key removes the highlighted note
+            if (event.key === 'Delete' || event.key === 'Backspace') {
+                event.preventDefault();
+                appState.holes.splice(appState.selectedHoleIndex, 1);
+                appState.selectedHoleIndex = -1;
+                updateStats();
+                renderCanvas();
+                updateGCodePreview();
+                return;
+            }
+
+            if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)) {
+                event.preventDefault();
+            } else {
+                return;
+            }
+
+            const hole = appState.holes[appState.selectedHoleIndex];
+            if (!hole) return;
+
+            const numTracks = MUSIC_BOX_NOTES.length;
+            const trackSpacing = PAPER_STRIP_WIDTH_MM / (numTracks - 1);
+
+            // In Vertical Mode: Left/Right changes Pitch Track, Up/Down changes Time/Position
+            if (event.key === 'ArrowRight') {
+                const currentIdx = MUSIC_BOX_NOTES.indexOf(hole.note);
+                if (currentIdx < numTracks - 1) {
+                    hole.note = MUSIC_BOX_NOTES[currentIdx + 1];
+                    hole.rawNote = hole.note - appState.params.transpose;
+                    hole.y = (currentIdx + 1) * trackSpacing;
+                    playMusicBoxTone(hole.note);
+                }
+            } else if (event.key === 'ArrowLeft') {
+                const currentIdx = MUSIC_BOX_NOTES.indexOf(hole.note);
+                if (currentIdx > 0) {
+                    hole.note = MUSIC_BOX_NOTES[currentIdx - 1];
+                    hole.rawNote = hole.note - appState.params.transpose;
+                    hole.y = (currentIdx - 1) * trackSpacing;
+                    playMusicBoxTone(hole.note);
+                }
+            } else if (event.key === 'ArrowUp') {
+                const stepMM = event.shiftKey ? 5.0 : 1.0;
+                hole.x = Math.max(0, hole.x - stepMM);
+                hole.time = hole.x / appState.params.speed;
+            } else if (event.key === 'ArrowDown') {
+                const stepMM = event.shiftKey ? 5.0 : 1.0;
+                hole.x = hole.x + stepMM;
+                hole.time = hole.x / appState.params.speed;
+            }
+
+            updateStats();
+            renderCanvas();
+            updateGCodePreview();
+        }
+
+        // Populate top labels in physical paper order.
+        function buildTopNoteLabels() {
+            const container = document.getElementById('sticky-note-labels-top');
+            if (!container) return;
+            container.innerHTML = '';
+            
+            for (let i = 0; i < MUSIC_BOX_NOTES.length; i++) {
+                const midi = MUSIC_BOX_NOTES[i];
+                const noteName = midiToNoteName(midi);
+                const labelDiv = document.createElement('div');
+                labelDiv.className = 'flex-1 text-center text-[9px] font-mono hover:text-cyan-400 transition cursor-default';
+                labelDiv.title = `MIDI ${midi}`;
+                labelDiv.innerText = (i % 3 === 0 || i === 0 || i === MUSIC_BOX_NOTES.length - 1) ? noteName : '.';
+                container.appendChild(labelDiv);
+            }
+        }
+
+        // UI Tab Switcher Function
+        function switchTab(tabName) {
+            appState.activeTab = tabName;
+            const gcodeBtn = document.getElementById('tab-btn-gcode');
+            const serialBtn = document.getElementById('tab-btn-serial');
+            const gcodeContent = document.getElementById('tab-content-gcode');
+            const serialContent = document.getElementById('tab-content-serial');
+
+            if (tabName === 'gcode') {
+                gcodeBtn.className = 'tab-btn active px-4 py-2.5 font-medium text-slate-300 transition flex items-center gap-1.5';
+                serialBtn.className = 'tab-btn px-4 py-2.5 font-medium text-slate-400 hover:text-slate-200 transition flex items-center gap-1.5';
+                gcodeContent.classList.remove('hidden');
+                serialContent.classList.add('hidden');
+                updateGCodePreview();
+            } else if (tabName === 'serial') {
+                serialBtn.className = 'tab-btn active px-4 py-2.5 font-medium text-slate-300 transition flex items-center gap-1.5';
+                gcodeBtn.className = 'tab-btn px-4 py-2.5 font-medium text-slate-400 hover:text-slate-200 transition flex items-center gap-1.5';
+                serialContent.classList.remove('hidden');
+                gcodeContent.classList.add('hidden');
+            }
+        }
+
+        // Parameter Sync & Realtime Transposition
+        function updateParameters() {
+            const newSpeed = parseFloat(document.getElementById('param-speed').value) || 20;
+            const newTranspose = parseInt(document.getElementById('param-transpose').value) || 0;
+            const octaveFallback = document.getElementById('transpose-octave-fallback').checked;
+            appState.params.speed = newSpeed;
+            appState.params.transpose = newTranspose;
+            appState.params.octaveFallback = octaveFallback;
+            
+            const numTracks = MUSIC_BOX_NOTES.length;
+            const trackSpacing = PAPER_STRIP_WIDTH_MM / (numTracks - 1);
+            // Re-calculate timestamps & transpose pitches for currently loaded holes
+            appState.holes.forEach(h => {
+                if (h.rawNote !== undefined) {
+                    h.note = findPlayableOctave(h.rawNote + newTranspose, octaveFallback);
+                    const noteIndex = MUSIC_BOX_NOTES.indexOf(h.note);
+                    if (noteIndex !== -1) h.y = noteIndex * trackSpacing;
+                }
+                h.time = h.x / newSpeed;
+            });
+            if (!isPlayableMusicBoxNote(appState.holes[appState.selectedHoleIndex]?.note)) {
+                appState.selectedHoleIndex = -1;
+            }
+
+            updateStats();
+            renderCanvas();
+            updateGCodePreview();
+        }
+
+        function updateStats() {
+            const playableHoles = appState.holes.filter(h => isPlayableMusicBoxNote(h.note));
+            document.getElementById('stat-total-holes').innerText = playableHoles.length;
+            const maxLen = playableHoles.reduce((max, h) => Math.max(max, h.x), 100);
+            appState.stripLengthMM = Math.ceil(maxLen + 20);
+            document.getElementById('stat-strip-length').innerText = `${appState.stripLengthMM.toFixed(1)} mm`;
+            const durationSec = appState.stripLengthMM / appState.params.speed;
+            document.getElementById('stat-duration').innerText = `${durationSec.toFixed(1)}s`;
+        }
+
+        function clearAllHoles() {
+            appState.holes = [];
+            appState.selectedHoleIndex = -1;
+            loopRange = null;
+            rewindAudio();
+            updateStats();
+            renderCanvas();
+            updateGCodePreview();
+        }
+
+        // Zoom Controls
+        function adjustZoom(delta) {
+            appState.zoom = Math.max(0.5, Math.min(3.0, appState.zoom + delta));
+            document.getElementById('zoom-level-text').innerText = `${Math.round(appState.zoom * 100)}%`;
+            renderCanvas();
+        }
+
+        function onScrollSliderChange(val) {
+            const container = document.getElementById('canvas-scroll-container');
+            if (container) {
+                const maxScroll = container.scrollHeight - container.clientHeight;
+                container.scrollTop = (val / 100) * maxScroll;
+            }
+        }
+
+        // Load every available C-major pitch, ascending and then descending.
+        function loadScaleExample() {
+            clearAllHoles();
+            const numTracks = MUSIC_BOX_NOTES.length;
+            const trackSpacing = PAPER_STRIP_WIDTH_MM / (numTracks - 1);
+            const ascendingNotes = MUSIC_BOX_NOTES
+                .filter(note => note >= 60 && !NOTE_NAMES[note % 12].includes('#'))
+                .sort((a, b) => a - b);
+            const scaleNotes = [...ascendingNotes, ...ascendingNotes.slice(0, -1).reverse()];
+            const notesSequence = scaleNotes.map((note, index) => ({ t: index * 0.25, n: note }));
+
+            const speed = appState.params.speed;
+
+            notesSequence.forEach(item => {
+                const note = findPlayableOctave(item.n + appState.params.transpose, appState.params.octaveFallback);
+                const noteIdx = MUSIC_BOX_NOTES.indexOf(note);
+                if (noteIdx !== -1) {
+                    const xMM = item.t * speed;
+                    const yMM = noteIdx * trackSpacing;
+
+                    appState.holes.push({
+                        x: xMM,
+                        y: yMM,
+                        note: note,
+                        rawNote: item.n,
+                        time: item.t
+                    });
+                }
+            });
+
+            updateStats();
+            renderCanvas();
+            updateGCodePreview();
+        }
+
+        // MIDI File Parser
+        function handleFileSelect(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const buffer = e.target.result;
+                parseMidiBuffer(buffer);
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        function parseMidiBuffer(buffer) {
+            const data = new Uint8Array(buffer);
+            if (data.length < 14 || String.fromCharCode(...data.slice(0, 4)) !== 'MThd') {
+                alert('Invalid MIDI file format.');
+                return;
+            }
+
+            const format = (data[8] << 8) | data[9];
+            const trackCount = (data[10] << 8) | data[11];
+            const division = (data[12] << 8) | data[13];
+
+            clearAllHoles();
+
+            let p = 14;
+            let events = [];
+
+            for (let t = 0; t < trackCount; t++) {
+                if (p >= data.length) break;
+                if (String.fromCharCode(...data.slice(p, p + 4)) !== 'MTrk') break;
+                const trackLen = (data[p + 4] << 24) | (data[p + 5] << 16) | (data[p + 6] << 8) | data[p + 7];
+                p += 8;
+                const trackEnd = p + trackLen;
+
+                let ticks = 0;
+                let runningStatus = 0;
+                let currentTempo = 500000; // Default 120 BPM
+
+                while (p < trackEnd && p < data.length) {
+                    // Read Variable Length Delta Time
+                    let delta = 0;
+                    while (p < data.length) {
+                        const byte = data[p++];
+                        delta = (delta << 7) | (byte & 0x7F);
+                        if (!(byte & 0x80)) break;
+                    }
+                    ticks += delta;
+
+                    if (p >= data.length) break;
+                    let status = data[p];
+
+                    if (status & 0x80) {
+                        runningStatus = status;
+                        p++;
+                    } else {
+                        status = runningStatus;
+                    }
+
+                    if (status === 0xFF) {
+                        // Meta Event
+                        const metaType = data[p++];
+                        let len = 0;
+                        while (p < data.length) {
+                            const b = data[p++];
+                            len = (len << 7) | (b & 0x7F);
+                            if (!(b & 0x80)) break;
+                        }
+                        if (metaType === 0x51 && len === 3) {
+                            currentTempo = (data[p] << 16) | (data[p + 1] << 8) | data[p + 2];
+                        }
+                        p += len;
+                    } else if ((status & 0xF0) === 0x80 || (status & 0xF0) === 0x90) {
+                        // Note Off / Note On
+                        const note = data[p++];
+                        const vel = data[p++];
+                        if ((status & 0xF0) === 0x90 && vel > 0) {
+                            const timeSec = (ticks / division) * (currentTempo / 1000000.0);
+                            events.push({ time: timeSec, note: note });
+                        }
+                    } else if ((status & 0xF0) === 0xC0 || (status & 0xF0) === 0xD0) {
+                        p += 1;
+                    } else {
+                        p += 2;
+                    }
+                }
+            }
+
+            if (events.length === 0) {
+                alert('No playable MIDI note-on events found.');
+                return;
+            }
+
+            events.sort((a, b) => a.time - b.time);
+
+            const numTracks = MUSIC_BOX_NOTES.length;
+            const trackSpacing = PAPER_STRIP_WIDTH_MM / (numTracks - 1);
+
+            events.forEach(ev => {
+                const note = findPlayableOctave(ev.note + appState.params.transpose, appState.params.octaveFallback);
+                const noteIdx = MUSIC_BOX_NOTES.indexOf(note);
+                if (noteIdx !== -1) {
+                    const xMM = ev.time * appState.params.speed;
+                    const yMM = noteIdx * trackSpacing;
+
+                    appState.holes.push({
+                        x: xMM,
+                        y: yMM,
+                        note: note,
+                        rawNote: ev.note,
+                        time: ev.time
+                    });
+                }
+            });
+
+            updateStats();
+            renderCanvas();
+            updateGCodePreview();
+        }
+
+        // VERTICAL CANVAS RENDERING
+        function renderCanvas() {
+            const canvas = document.getElementById('stripCanvas');
+            const container = document.getElementById('canvas-scroll-container');
+            if (!canvas || !container) return;
+
+            const pxPerMM = 3.5 * appState.zoom;
+            const widthPx = container.clientWidth;
+            const heightPx = Math.max(container.clientHeight, appState.stripLengthMM * pxPerMM);
+
+            canvas.width = widthPx;
+            canvas.height = heightPx;
+
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, widthPx, heightPx);
+
+            // Full-Width Paper Strip Background
+            const padX = 12;
+            const stripW = widthPx - (padX * 2);
+            ctx.fillStyle = "#1e293b";
+            ctx.fillRect(0, 0, widthPx, heightPx);
+
+            // Track positions follow the physical note order across the strip.
+            const numTracks = MUSIC_BOX_NOTES.length;
+            const trackSpacing = stripW / (numTracks - 1);
+
+            ctx.strokeStyle = "#334155";
+            ctx.lineWidth = 1;
+            for (let i = 0; i < numTracks; i++) {
+                const x = padX + i * trackSpacing;
+                ctx.beginPath();
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, heightPx);
+                ctx.stroke();
+            }
+
+            // Timeline horizontal ticks (every 10mm down the strip)
+            ctx.fillStyle = "#64748b";
+            ctx.font = "10px JetBrains Mono";
+            for (let y = 0; y < appState.stripLengthMM; y += 10) {
+                const yPx = y * pxPerMM;
+                ctx.beginPath();
+                ctx.moveTo(padX, yPx);
+                ctx.lineTo(padX + 6, yPx);
+                ctx.stroke();
+
+                if (y % 50 === 0) {
+                    ctx.fillText(`${y}mm`, padX + 8, yPx + 12);
+                }
+            }
+
+            // Draw Loop Selection Range (if defined)
+            if (loopRange) {
+                const startY = loopRange.startTime * appState.params.speed * pxPerMM;
+                const endY = loopRange.endTime * appState.params.speed * pxPerMM;
+                const rectHeight = endY - startY;
+
+                ctx.fillStyle = "rgba(34, 211, 238, 0.15)";
+                ctx.fillRect(0, startY, widthPx, rectHeight);
+
+                ctx.strokeStyle = "#06b6d4";
+                ctx.lineWidth = 1.5;
+                ctx.setLineDash([4, 4]);
+
+                ctx.beginPath();
+                ctx.moveTo(0, startY);
+                ctx.lineTo(widthPx, startY);
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.moveTo(0, endY);
+                ctx.lineTo(widthPx, endY);
+                ctx.stroke();
+
+                ctx.setLineDash([]);
+            }
+
+            // Draw Punch Holes on Vertical Strip
+            ctx.fillStyle = "#f43f5e";
+            ctx.strokeStyle = "#ffe4e6";
+            ctx.lineWidth = 1.5;
+
+            appState.holes.forEach((h, idx) => {
+                if (!isPlayableMusicBoxNote(h.note)) return;
+                const xPx = padX + (h.y / PAPER_STRIP_WIDTH_MM) * stripW;
+                const yPx = h.x * pxPerMM;
+
+                ctx.beginPath();
+                ctx.arc(xPx, yPx, 4 * appState.zoom, 0, 2 * Math.PI);
+                ctx.fill();
+                ctx.stroke();
+
+                // Highlight selected hole with a golden ring
+                if (idx === appState.selectedHoleIndex) {
+                    ctx.strokeStyle = "#fbbf24";
+                    ctx.lineWidth = 2.5;
+                    ctx.beginPath();
+                    ctx.arc(xPx, yPx, 7 * appState.zoom, 0, 2 * Math.PI);
+                    ctx.stroke();
+                    ctx.strokeStyle = "#ffe4e6";
+                    ctx.lineWidth = 1.5;
+                }
+            });
+
+            // Draw Audio Playhead Cursor (Cyan Line horizontally across paper strip)
+            const playheadYPx = playbackPauseOffset * appState.params.speed * pxPerMM;
+            ctx.strokeStyle = "#22d3ee";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(0, playheadYPx);
+            ctx.lineTo(widthPx, playheadYPx);
+            ctx.stroke();
+        }
+
+        // Mouse Hover & Click Handlers for Vertical Strip
+        function handleCanvasMouseMove(event) {
+            const canvas = document.getElementById('stripCanvas');
+            const container = document.getElementById('canvas-scroll-container');
+            if (!canvas || !container) return;
+
+            const rect = canvas.getBoundingClientRect();
+            const mouseX = event.clientX - rect.left;
+            const mouseY = event.clientY - rect.top;
+
+            const pxPerMM = 3.5 * appState.zoom;
+            const timeMM = Math.max(0, mouseY / pxPerMM);
+
+            // Handle Shift + Drag to select loop range
+            if (isShiftSelecting) {
+                const currentTime = timeMM / appState.params.speed;
+                const startT = Math.min(shiftSelectStartTime, currentTime);
+                const endT = Math.max(shiftSelectStartTime, currentTime);
+
+                // Only consider it a drag if moved more than 0.05 seconds along timeline
+                if (Math.abs(endT - startT) > 0.05) {
+                    shiftSelectMoved = true;
+                    loopRange = { startTime: startT, endTime: endT };
+                }
+                renderCanvas();
+            }
+
+            const padX = 12;
+            const widthPx = canvas.width;
+            const stripW = widthPx - (padX * 2);
+            const numTracks = MUSIC_BOX_NOTES.length;
+            const trackSpacing = stripW / (numTracks - 1);
+
+            let noteName = "--";
+
+            if (mouseX >= padX && mouseX <= padX + stripW) {
+                const trackIdx = Math.round((mouseX - padX) / trackSpacing);
+                const clampedIdx = Math.max(0, Math.min(numTracks - 1, trackIdx));
+                const noteMidi = MUSIC_BOX_NOTES[clampedIdx];
+                noteName = midiToNoteName(noteMidi);
+            }
+
+            document.getElementById('hover-x').innerText = timeMM.toFixed(1);
+            document.getElementById('hover-note').innerText = noteName;
+        }
+
+        // Mouse Down for Shift-Drag Detection
+        document.addEventListener('mousedown', (event) => {
+            const container = document.getElementById('canvas-scroll-container');
+            if (!container || !container.contains(event.target)) return;
+
+            if (event.shiftKey) {
+                const canvas = document.getElementById('stripCanvas');
+                const rect = canvas.getBoundingClientRect();
+                const mouseY = event.clientY - rect.top;
+                const pxPerMM = 3.5 * appState.zoom;
+                const timeMM = Math.max(0, mouseY / pxPerMM);
+
+                isShiftSelecting = true;
+                shiftSelectMoved = false;
+                shiftSelectStartTime = timeMM / appState.params.speed;
+            }
+        });
+
+        // Mouse Up Handler to Finalize Shift Selection
+        document.addEventListener('mouseup', () => {
+            if (isShiftSelecting) {
+                isShiftSelecting = false;
+            }
+        });
+
+        function handleCanvasClick(event) {
+            const canvas = document.getElementById('stripCanvas');
+            const container = document.getElementById('canvas-scroll-container');
+            if (!canvas || !container) return;
+
+            const rect = canvas.getBoundingClientRect();
+            const mouseX = event.clientX - rect.left;
+            const mouseY = event.clientY - rect.top;
+
+            const pxPerMM = 3.5 * appState.zoom;
+            const timeMM = Math.max(0, mouseY / pxPerMM);
+            const timeAtClick = timeMM / appState.params.speed;
+
+            // Shift + Click logic
+            if (event.shiftKey) {
+                // If user didn't drag out a selection range, explicitly clear loopRange
+                if (!shiftSelectMoved) {
+                    loopRange = null;
+                    playbackPauseOffset = timeAtClick;
+                } else if (loopRange) {
+                    playbackPauseOffset = loopRange.startTime;
+                }
+
+                if (isPlaying) {
+                    playbackStartTime = audioCtx.currentTime - playbackPauseOffset;
+                }
+
+                playedHoleSet.clear();
+                appState.holes.forEach((h, idx) => {
+                    if (h.time < playbackPauseOffset) playedHoleSet.add(idx);
+                });
+
+                document.getElementById('playhead-timer').innerText = `${playbackPauseOffset.toFixed(1)}s`;
+                renderCanvas();
+                return;
+            }
+
+            const padX = 12;
+            const widthPx = canvas.width;
+            const stripW = widthPx - (padX * 2);
+            const numTracks = MUSIC_BOX_NOTES.length;
+            const trackSpacing = stripW / (numTracks - 1);
+
+            if (mouseX >= padX && mouseX <= padX + stripW) {
+                const trackIdx = Math.round((mouseX - padX) / trackSpacing);
+                const clampedIdx = Math.max(0, Math.min(numTracks - 1, trackIdx));
+                const noteMidi = MUSIC_BOX_NOTES[clampedIdx];
+                const yMM = (clampedIdx / (numTracks - 1)) * PAPER_STRIP_WIDTH_MM;
+                const time = timeMM / appState.params.speed;
+
+                // Check if existing note clicked
+                const existingIndex = appState.holes.findIndex(h => Math.abs(h.x - timeMM) < 3.0 && h.note === noteMidi);
+                if (existingIndex !== -1) {
+                    appState.selectedHoleIndex = existingIndex;
+                    playMusicBoxTone(noteMidi);
+                } else {
+                    const newHole = {
+                        x: timeMM,
+                        y: yMM,
+                        note: noteMidi,
+                        rawNote: noteMidi - appState.params.transpose,
+                        time: time
+                    };
+                    appState.holes.push(newHole);
+                    appState.selectedHoleIndex = appState.holes.length - 1;
+                    playMusicBoxTone(noteMidi);
+                }
+
+                updateStats();
+                renderCanvas();
+                updateGCodePreview();
+            }
+        }
+
+        // G-Code Generator Output Update
+        function updateGCodePreview() {
+            const releaseAngle = parseInt(document.getElementById('param-punch-release').value, 10) || 0;
+            const engageAngle = parseInt(document.getElementById('param-punch-engage').value, 10) || 0;
+            const feedXY = parseInt(document.getElementById('param-feed-xy').value, 10) || 1200;
+            const configuredOffset = parseFloat(document.getElementById('param-x-offset').value);
+            const xOffset = Number.isFinite(configuredOffset)
+                ? Math.min(MAX_X_LIMIT_OFFSET_MM, Math.max(0, configuredOffset))
+                : 10;
+
+            let gcode = [];
+            gcode.push("; Music-box paper-strip punch program");
+            gcode.push("; X = note position from X minimum; Y = paper feed");
+            gcode.push(`; First note offset: ${xOffset.toFixed(2)} mm; note spacing: ${NOTE_TRACK_SPACING_MM.toFixed(2)} mm`);
+            gcode.push("G21 ; Millimeters");
+            gcode.push("G90 ; Absolute positioning");
+            gcode.push("G28 X ; Home X only; Y and Z homing are disabled");
+            gcode.push("G92 Y0 ; Set current paper position as Y origin");
+            gcode.push(`M280 P1 S${releaseAngle} ; Retract punch servo`);
+            gcode.push("G4 P300 ; Allow servo travel");
+            gcode.push("");
+
+            // Paper advances along Y; note position selects X across the strip.
+            const sortedHoles = appState.holes.filter(h => isPlayableMusicBoxNote(h.note)).sort((a, b) => a.x - b.x);
+
+            sortedHoles.forEach((h, idx) => {
+                const noteIndex = MUSIC_BOX_NOTES.indexOf(h.note);
+                const noteX = xOffset + noteIndex * NOTE_TRACK_SPACING_MM;
+                gcode.push(`; Hole ${idx + 1}: Note ${midiToNoteName(h.note)} (MIDI ${h.note})`);
+                gcode.push(`G1 X${noteX.toFixed(3)} Y${h.x.toFixed(3)} F${feedXY}`);
+                gcode.push("M400 ; Wait for XY motion to finish");
+                gcode.push(`M280 P1 S${engageAngle} ; Punch`);
+                gcode.push("G4 P300 ; Allow servo travel");
+                gcode.push(`M280 P1 S${releaseAngle} ; Retract punch`);
+                gcode.push("G4 P300 ; Allow servo travel");
+            });
+
+            gcode.push("M400 ; Finish queued motion");
+            gcode.push(`M280 P1 S${releaseAngle} ; Leave punch retracted`);
+            gcode.push("G4 P300 ; Allow servo travel");
+
+            const gcodeElem = document.getElementById('tab-content-gcode');
+            if (gcodeElem) gcodeElem.innerText = gcode.join('\n');
+        }
+
+        // Web Audio Synthesizer Engine
+        function initAudioContext() {
+            if (!audioCtx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                audioCtx = new AudioContext();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function playMusicBoxTone(midiNote) {
+            initAudioContext();
+            const freq = 440 * Math.pow(2, (midiNote - 69) / 12);
+            
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+
+            gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 1.2);
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            osc.start();
+            osc.stop(audioCtx.currentTime + 1.2);
+        }
+
+        function updateAudioPlaybackButton() {
+            const btn = document.getElementById('play-pause-btn');
+            if (isPlaying) {
+                btn.innerHTML = `<i data-lucide="pause" class="w-3 h-3 fill-current"></i> Pause`;
+                btn.className = "px-1.5 py-0.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded flex items-center gap-1 transition text-[11px] shrink-0";
+            } else {
+                btn.innerHTML = `<i data-lucide="play" class="w-3 h-3 fill-current"></i> Play`;
+                btn.className = "px-1.5 py-0.5 bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-bold rounded flex items-center gap-1 transition text-[11px] shrink-0";
+            }
+            lucide.createIcons();
+        }
+
+        function toggleAudioPlayback() {
+            initAudioContext();
+            if (isPlaying) {
+                isPlaying = false;
+                cancelAnimationFrame(animationFrameId);
+            } else {
+                isPlaying = true;
+                playbackStartTime = audioCtx.currentTime - playbackPauseOffset;
+                audioLoop();
+            }
+            updateAudioPlaybackButton();
+        }
+
+        function rewindAudio() {
+            const wasPlaying = isPlaying;
+            playbackPauseOffset = loopRange ? loopRange.startTime : 0;
+            playedHoleSet.clear();
+
+            if (loopRange) {
+                appState.holes.forEach((h, idx) => {
+                    if (h.time < loopRange.startTime) playedHoleSet.add(idx);
+                });
+            }
+
+            document.getElementById('playhead-timer').innerText = `${playbackPauseOffset.toFixed(1)}s`;
+
+            const scrollContainer = document.getElementById('canvas-scroll-container');
+            if (scrollContainer) scrollContainer.scrollTop = playbackPauseOffset * appState.params.speed * (3.5 * appState.zoom);
+
+            if (wasPlaying && audioCtx) {
+                playbackStartTime = audioCtx.currentTime - playbackPauseOffset;
+            } else {
+                if (isPlaying) toggleAudioPlayback();
+            }
+            renderCanvas();
+        }
+
+        function audioLoop() {
+            if (!isPlaying) return;
+
+            playbackPauseOffset = audioCtx.currentTime - playbackStartTime;
+
+            // Check if loop range is active and cursor reached loop end
+            if (loopRange && playbackPauseOffset >= loopRange.endTime) {
+                playbackPauseOffset = loopRange.startTime;
+                playbackStartTime = audioCtx.currentTime - loopRange.startTime;
+
+                // Reset played holes inside/after the loop range
+                appState.holes.forEach((h, idx) => {
+                    if (h.time >= loopRange.startTime) {
+                        playedHoleSet.delete(idx);
+                    }
+                });
+            }
+
+            document.getElementById('playhead-timer').innerText = `${playbackPauseOffset.toFixed(1)}s`;
+
+            // Trigger notes reliably when reached
+            appState.holes.forEach((h, idx) => {
+                if (isPlayableMusicBoxNote(h.note) && !playedHoleSet.has(idx) && playbackPauseOffset >= h.time) {
+                    playMusicBoxTone(h.note);
+                    playedHoleSet.add(idx);
+                }
+            });
+
+            renderCanvas();
+
+            const container = document.getElementById('canvas-scroll-container');
+            const autoScrollToggle = document.getElementById('auto-scroll-toggle');
+            if (container && autoScrollToggle && autoScrollToggle.checked) {
+                const pxPerMM = 3.5 * appState.zoom;
+                const playheadYPx = playbackPauseOffset * appState.params.speed * pxPerMM;
+                const targetScrollTop = playheadYPx - (container.clientHeight / 2);
+                container.scrollTop = Math.max(0, targetScrollTop);
+            }
+
+            const maxTime = appState.stripLengthMM / appState.params.speed;
+            if (!loopRange && playbackPauseOffset >= maxTime) {
+                if (document.getElementById('continuous-play-toggle').checked) {
+                    playbackPauseOffset = 0;
+                    playbackStartTime = audioCtx.currentTime;
+                    playedHoleSet.clear();
+                    document.getElementById('playhead-timer').innerText = '0.0s';
+                } else {
+                    isPlaying = false;
+                    rewindAudio();
+                    updateAudioPlaybackButton();
+                }
+            }
+            if (isPlaying) {
+                animationFrameId = requestAnimationFrame(audioLoop);
+            }
+        }
+
+        // Marlin Web Serial connection and acknowledged command streaming
+        async function toggleConnect() {
+            if (appState.isConnected) {
+                await disconnectMarlin();
+                return;
+            }
+
+            if (!('serial' in navigator)) {
+                appendSerialLog('[System] Web Serial is unavailable. Use a supported Chromium browser over HTTPS or localhost.', 'text-rose-400');
+                return;
+            }
+
+            try {
+                marlinPort = await navigator.serial.requestPort();
+                await marlinPort.open({ baudRate: parseInt(document.getElementById('baud-rate').value, 10) });
+                marlinReader = marlinPort.readable.getReader();
+                marlinWriter = marlinPort.writable.getWriter();
+                appState.isConnected = true;
+                updateConnectionUi(true);
+                appendSerialLog('[System] Connected to Marlin. Commands will wait for firmware acknowledgements.', 'text-emerald-400');
+                readMarlinResponses();
+            } catch (error) {
+                appendSerialLog(`[System] Connection failed: ${error.message}`, 'text-rose-400');
+                await closeMarlinPort();
+                appState.isConnected = false;
+                updateConnectionUi(false);
+            }
+        }
+
+        function updateConnectionUi(connected) {
+            const badge = document.getElementById('conn-status-badge');
+            const connBtn = document.getElementById('connect-btn');
+            const sendBtn = document.getElementById('send-gcode-btn');
+            badge.className = connected
+                ? 'px-2 py-0.5 text-[10px] font-bold rounded-full bg-emerald-950/80 text-emerald-400 border border-emerald-800/50'
+                : 'px-2 py-0.5 text-[10px] font-bold rounded-full bg-rose-950/80 text-rose-400 border border-rose-800/50';
+            badge.innerText = connected ? 'ONLINE' : 'OFFLINE';
+            connBtn.innerHTML = connected
+                ? '<i data-lucide="power-off" class="w-3.5 h-3.5"></i> Disconnect'
+                : '<i data-lucide="power" class="w-3.5 h-3.5"></i> Connect Marlin';
+            sendBtn.disabled = !connected;
+            sendBtn.className = connected
+                ? 'flex-1 bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-bold py-1.5 px-3 rounded text-xs transition flex items-center justify-center gap-1.5 shadow'
+                : 'flex-1 bg-slate-800 text-slate-500 font-bold py-1.5 px-3 rounded text-xs transition flex items-center justify-center gap-1.5 cursor-not-allowed border border-slate-700';
+            lucide.createIcons();
+        }
+
+        async function closeMarlinPort() {
+            try { if (marlinReader) await marlinReader.cancel(); } catch (_) {}
+            try { if (marlinReader) marlinReader.releaseLock(); } catch (_) {}
+            try { if (marlinWriter) marlinWriter.releaseLock(); } catch (_) {}
+            try { if (marlinPort) await marlinPort.close(); } catch (_) {}
+            marlinReader = null;
+            marlinWriter = null;
+            marlinPort = null;
+            marlinPendingAck = null;
+        }
+
+        async function disconnectMarlin() {
+            appState.isSending = false;
+            appState.isConnected = false;
+            await closeMarlinPort();
+            updateConnectionUi(false);
+            appendSerialLog('[System] Disconnected from Marlin.', 'text-rose-400');
+        }
+
+        function appendSerialLog(message, className = 'text-slate-300') {
+            const log = document.getElementById('serial-terminal-log');
+            const entry = document.createElement('div');
+            entry.className = className;
+            entry.textContent = message;
+            log.appendChild(entry);
+            log.scrollTop = log.scrollHeight;
+        }
+
+        async function readMarlinResponses() {
+            const decoder = new TextDecoder();
+            let buffer = '';
+            try {
+                while (true) {
+                    const { value, done } = await marlinReader.read();
+                    if (done) break;
+                    buffer += decoder.decode(value, { stream: true });
+                    const responses = buffer.split(/\r?\n/);
+                    buffer = responses.pop();
+                    responses.forEach(response => {
+                        const line = response.trim();
+                        if (!line) return;
+                        if (/^ok(?:\s|$)/i.test(line)) {
+                            if (marlinPendingAck) {
+                                const pending = marlinPendingAck;
+                                marlinPendingAck = null;
+                                pending.resolve();
+                            }
+                        } else if (/^(error:|!!)/i.test(line)) {
+                            if (marlinPendingAck) {
+                                const pending = marlinPendingAck;
+                                marlinPendingAck = null;
+                                pending.reject(new Error(line));
+                            }
+                            appendSerialLog(`< ${line}`, 'text-rose-400');
+                        } else {
+                            appendSerialLog(`< ${line}`, 'text-slate-400');
+                        }
+                    });
+                }
+            } catch (error) {
+                if (appState.isConnected) appendSerialLog(`[Serial] ${error.message}`, 'text-rose-400');
+            }
+        }
+
+        async function sendMarlinCommand(command) {
+            if (!marlinWriter || !appState.isConnected) throw new Error('Marlin is not connected.');
+            appendSerialLog(`> ${command}`, 'text-slate-200');
+
+            const acknowledgment = new Promise((resolve, reject) => {
+                const timeoutId = setTimeout(() => {
+                    marlinPendingAck = null;
+                    reject(new Error(`Timed out waiting for Marlin response to: ${command}`));
+                }, 30000);
+                marlinPendingAck = {
+                    resolve: () => { clearTimeout(timeoutId); resolve(); },
+                    reject: error => { clearTimeout(timeoutId); reject(error); }
+                };
+            });
+
+            await marlinWriter.write(new TextEncoder().encode(`${command}\n`));
+            await acknowledgment;
+        }
+
+        async function startGrblSend() {
+            if (!appState.isConnected || appState.isSending) return;
+
+            appState.isSending = true;
+            const progressBar = document.getElementById('send-progress-bar');
+            const progressPercent = document.getElementById('send-progress-percent');
+
+            switchTab('serial');
+            appendSerialLog('[Stream] Sending Marlin G-code. Keep clear of the moving machine.', 'text-cyan-400');
+
+            const gcodeText = document.getElementById('tab-content-gcode').innerText;
+            const lines = gcodeText.split('\n').filter(l => l.trim() && !l.trim().startsWith(';'));
+            const sendBtn = document.getElementById('send-gcode-btn');
+            sendBtn.disabled = true;
+            try {
+                for (let currentLine = 0; currentLine < lines.length; currentLine++) {
+                    if (!appState.isSending) break;
+                    await sendMarlinCommand(lines[currentLine]);
+                    const percent = Math.round(((currentLine + 1) / lines.length) * 100);
+                    progressBar.style.width = `${percent}%`;
+                    progressPercent.innerText = `${percent}%`;
+                }
+                if (appState.isSending) appendSerialLog('[Stream] G-code transmission completed.', 'text-emerald-400');
+            } catch (error) {
+                appendSerialLog(`[Stream] Stopped: ${error.message}`, 'text-rose-400');
+                appState.isSending = false;
+            } finally {
+                appState.isSending = false;
+                sendBtn.disabled = !appState.isConnected;
+            }
+        }
+
+        async function sendManualGcodeCommand() {
+            const input = document.getElementById('manual-gcode-input');
+            const cmd = input.value.trim();
+            if (!cmd || !appState.isConnected || appState.isSending) return;
+            input.value = '';
+            try {
+                await sendMarlinCommand(cmd);
+            } catch (error) {
+                appendSerialLog(`[Command] ${error.message}`, 'text-rose-400');
+            }
+        }
+
+        // Copy and Export Helpers
+        function copyCurrentTabContent() {
+            const content = document.getElementById('tab-content-gcode').innerText;
+            const textArea = document.createElement("textarea");
+            textArea.value = content;
+            document.body.appendChild(textArea);
+            textArea.select();
+            document.execCommand('copy');
+            document.body.removeChild(textArea);
+            alert("G-Code copied to clipboard!");
+        }
+
+        function downloadGCode() {
+            const content = document.getElementById('tab-content-gcode').innerText;
+            const blob = new Blob([content], { type: 'text/plain' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'musicbox_punch.gcode';
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+    </script>
+</body>
+</html>
