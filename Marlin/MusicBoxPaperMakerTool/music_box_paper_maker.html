@@ -106,7 +106,7 @@
                 
                 <div class="flex gap-2">
                     <button id="connect-btn" onclick="toggleConnect()" class="flex-1 bg-cyan-600 hover:bg-cyan-500 text-slate-950 font-bold py-1.5 px-3 rounded text-xs transition flex items-center justify-center gap-1.5 shadow">
-                        <i data-lucide="power" class="w-3.5 h-3.5"></i> Connect Marlin
+                        <i data-lucide="power" class="w-3.5 h-3.5"></i> Connect Machine
                     </button>
                     <button id="send-gcode-btn" onclick="startGrblSend()" disabled class="flex-1 bg-slate-800 text-slate-500 font-bold py-1.5 px-3 rounded text-xs transition flex items-center justify-center gap-1.5 cursor-not-allowed border border-slate-700">
                         <i data-lucide="send" class="w-3.5 h-3.5"></i> Send G-Code
@@ -329,10 +329,10 @@
                     <!-- Serial Console Tab -->
                     <div id="tab-content-serial" class="absolute inset-0 p-3 overflow-auto font-mono text-xs text-cyan-300 bg-slate-950 hidden flex flex-col justify-between">
                         <div id="serial-terminal-log" class="flex-1 overflow-y-auto space-y-1 mb-2">
-                            <div class="text-slate-500">[System] Marlin serial console ready. Connect to select the controller.</div>
+                            <div class="text-slate-500">[System] serial console ready. Connect to select the controller.</div>
                         </div>
                         <div class="flex gap-2 shrink-0">
-                            <input type="text" id="manual-gcode-input" placeholder="Enter a Marlin command (e.g., G28 X, G92 Y0)..." onkeydown="if(event.key==='Enter') sendManualGcodeCommand()" class="flex-1 bg-slate-900 border border-slate-700 rounded px-2.5 py-1 text-slate-200 focus:outline-none focus:border-cyan-500">
+                            <input type="text" id="manual-gcode-input" placeholder="Enter a command (e.g., G28 X, G92 Y0)..." onkeydown="if(event.key==='Enter') sendManualGcodeCommand()" class="flex-1 bg-slate-900 border border-slate-700 rounded px-2.5 py-1 text-slate-200 focus:outline-none focus:border-cyan-500">
                             <button onclick="sendManualGcodeCommand()" class="bg-cyan-600 hover:bg-cyan-500 text-slate-950 font-bold px-3 py-1 rounded">Send</button>
                         </div>
                     </div>
@@ -419,10 +419,10 @@
             isSending: false,
             activeTab: 'gcode'
         };
-        let marlinPort = null;
-        let marlinReader = null;
-        let marlinWriter = null;
-        let marlinPendingAck = null;
+        let machinePort = null;
+        let machineReader = null;
+        let machineWriter = null;
+        let machinePendingAck = null;
 
         // Selection / Loop Range State
         let loopRange = null; // { startTime, endTime } or null
@@ -1284,10 +1284,10 @@
             }
         }
 
-        // Marlin Web Serial connection and acknowledged command streaming
+        // Web Serial connection and acknowledged command streaming
         async function toggleConnect() {
             if (appState.isConnected) {
-                await disconnectMarlin();
+                await disconnectMachine();
                 return;
             }
 
@@ -1297,17 +1297,17 @@
             }
 
             try {
-                marlinPort = await navigator.serial.requestPort();
-                await marlinPort.open({ baudRate: parseInt(document.getElementById('baud-rate').value, 10) });
-                marlinReader = marlinPort.readable.getReader();
-                marlinWriter = marlinPort.writable.getWriter();
+                machinePort = await navigator.serial.requestPort();
+                await machinePort.open({ baudRate: parseInt(document.getElementById('baud-rate').value, 10) });
+                machineReader = machinePort.readable.getReader();
+                machineWriter = machinePort.writable.getWriter();
                 appState.isConnected = true;
                 updateConnectionUi(true);
-                appendSerialLog('[System] Connected to Marlin. Commands will wait for firmware acknowledgements.', 'text-emerald-400');
-                readMarlinResponses();
+                appendSerialLog('[System] Connected to machine. Commands will wait for firmware acknowledgements.', 'text-emerald-400');
+                readMachineResponses();
             } catch (error) {
                 appendSerialLog(`[System] Connection failed: ${error.message}`, 'text-rose-400');
-                await closeMarlinPort();
+                await closeMachinePort();
                 appState.isConnected = false;
                 updateConnectionUi(false);
             }
@@ -1323,7 +1323,7 @@
             badge.innerText = connected ? 'ONLINE' : 'OFFLINE';
             connBtn.innerHTML = connected
                 ? '<i data-lucide="power-off" class="w-3.5 h-3.5"></i> Disconnect'
-                : '<i data-lucide="power" class="w-3.5 h-3.5"></i> Connect Marlin';
+                : '<i data-lucide="power" class="w-3.5 h-3.5"></i> Connect';
             sendBtn.disabled = !connected;
             sendBtn.className = connected
                 ? 'flex-1 bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-bold py-1.5 px-3 rounded text-xs transition flex items-center justify-center gap-1.5 shadow'
@@ -1331,23 +1331,23 @@
             lucide.createIcons();
         }
 
-        async function closeMarlinPort() {
-            try { if (marlinReader) await marlinReader.cancel(); } catch (_) {}
-            try { if (marlinReader) marlinReader.releaseLock(); } catch (_) {}
-            try { if (marlinWriter) marlinWriter.releaseLock(); } catch (_) {}
-            try { if (marlinPort) await marlinPort.close(); } catch (_) {}
-            marlinReader = null;
-            marlinWriter = null;
-            marlinPort = null;
-            marlinPendingAck = null;
+        async function closeMachinePort() {
+            try { if (machineReader) await machineReader.cancel(); } catch (_) {}
+            try { if (machineReader) machineReader.releaseLock(); } catch (_) {}
+            try { if (machineWriter) machineWriter.releaseLock(); } catch (_) {}
+            try { if (machinePort) await machinePort.close(); } catch (_) {}
+            machineReader = null;
+            machineWriter = null;
+            machinePort = null;
+            machinePendingAck = null;
         }
 
-        async function disconnectMarlin() {
+        async function disconnectMachine() {
             appState.isSending = false;
             appState.isConnected = false;
-            await closeMarlinPort();
+            await closeMachinePort();
             updateConnectionUi(false);
-            appendSerialLog('[System] Disconnected from Marlin.', 'text-rose-400');
+            appendSerialLog('[System] Disconnected from machine.', 'text-rose-400');
         }
 
         function appendSerialLog(message, className = 'text-slate-300') {
@@ -1359,12 +1359,12 @@
             log.scrollTop = log.scrollHeight;
         }
 
-        async function readMarlinResponses() {
+        async function readMachineResponses() {
             const decoder = new TextDecoder();
             let buffer = '';
             try {
                 while (true) {
-                    const { value, done } = await marlinReader.read();
+                    const { value, done } = await machineReader.read();
                     if (done) break;
                     buffer += decoder.decode(value, { stream: true });
                     const responses = buffer.split(/\r?\n/);
@@ -1373,15 +1373,15 @@
                         const line = response.trim();
                         if (!line) return;
                         if (/^ok(?:\s|$)/i.test(line)) {
-                            if (marlinPendingAck) {
-                                const pending = marlinPendingAck;
-                                marlinPendingAck = null;
+                            if (machinePendingAck) {
+                                const pending = machinePendingAck;
+                                machinePendingAck = null;
                                 pending.resolve();
                             }
                         } else if (/^(error:|!!)/i.test(line)) {
-                            if (marlinPendingAck) {
-                                const pending = marlinPendingAck;
-                                marlinPendingAck = null;
+                            if (machinePendingAck) {
+                                const pending = machinePendingAck;
+                                machinePendingAck = null;
                                 pending.reject(new Error(line));
                             }
                             appendSerialLog(`< ${line}`, 'text-rose-400');
@@ -1395,22 +1395,22 @@
             }
         }
 
-        async function sendMarlinCommand(command) {
-            if (!marlinWriter || !appState.isConnected) throw new Error('Marlin is not connected.');
+        async function sendMachineCommand(command) {
+            if (!machineWriter || !appState.isConnected) throw new Error('Machine is not connected.');
             appendSerialLog(`> ${command}`, 'text-slate-200');
 
             const acknowledgment = new Promise((resolve, reject) => {
                 const timeoutId = setTimeout(() => {
-                    marlinPendingAck = null;
-                    reject(new Error(`Timed out waiting for Marlin response to: ${command}`));
+                    machinePendingAck = null;
+                    reject(new Error(`Timed out waiting for machine response to: ${command}`));
                 }, 30000);
-                marlinPendingAck = {
+                machinePendingAck = {
                     resolve: () => { clearTimeout(timeoutId); resolve(); },
                     reject: error => { clearTimeout(timeoutId); reject(error); }
                 };
             });
 
-            await marlinWriter.write(new TextEncoder().encode(`${command}\n`));
+            await machineWriter.write(new TextEncoder().encode(`${command}\n`));
             await acknowledgment;
         }
 
@@ -1422,7 +1422,7 @@
             const progressPercent = document.getElementById('send-progress-percent');
 
             switchTab('serial');
-            appendSerialLog('[Stream] Sending Marlin G-code. Keep clear of the moving machine.', 'text-cyan-400');
+            appendSerialLog('[Stream] Sending G-code.', 'text-cyan-400');
 
             const gcodeText = document.getElementById('tab-content-gcode').innerText;
             const lines = gcodeText.split('\n').filter(l => l.trim() && !l.trim().startsWith(';'));
@@ -1431,7 +1431,7 @@
             try {
                 for (let currentLine = 0; currentLine < lines.length; currentLine++) {
                     if (!appState.isSending) break;
-                    await sendMarlinCommand(lines[currentLine]);
+                    await sendMachineCommand(lines[currentLine]);
                     const percent = Math.round(((currentLine + 1) / lines.length) * 100);
                     progressBar.style.width = `${percent}%`;
                     progressPercent.innerText = `${percent}%`;
@@ -1452,7 +1452,7 @@
             if (!cmd || !appState.isConnected || appState.isSending) return;
             input.value = '';
             try {
-                await sendMarlinCommand(cmd);
+                await sendMachineCommand(cmd);
             } catch (error) {
                 appendSerialLog(`[Command] ${error.message}`, 'text-rose-400');
             }
