@@ -3927,8 +3927,8 @@
  * Set to 0 to turn off servo support.
  */
 #define NUM_SERVOS 2 // Note: Servo index starts with 0 for M280-M282 commands
-#define SERVO0_PIN 27
-#define SERVO1_PIN 29
+#define SERVO0_PIN 29
+#define SERVO1_PIN 27
 
 // (ms) Delay before the next move will start, to give the servo time to reach its target angle.
 // 300ms is a good value but you can try less delay.

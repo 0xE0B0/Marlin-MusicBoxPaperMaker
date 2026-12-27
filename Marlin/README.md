@@ -8,8 +8,9 @@ XY plotter with hole punch for 70 mm paper strips for mechanical music boxes.
 - The stock CR-10 LCD and SD slot provide standalone job selection.
 - X spans the strip width and selects the note/pitch track. Y runs along the
   strip and sets each note's position in the sequence.
-- Servo 0 lifts a pen for writing notes on the paper strip.
-- Servo 1 actuates the 2mm punch pin.
+- Servo 0 (EXT-A2 / PA2, Marlin pin 29) actuates the punch/cut tool.
+- Servo 1 (EXP1 pin 1, Marlin pin 27) selects between the two plotting pens.
+   This pin is shared with the LCD beeper; keep LCD sound disabled.
 - The Y feed speed determines playback timing along the strip.
 - The interface includes an LCD/SD reader, two paper-feed buttons, a freeze
   switch, and a paper-out sensor.
@@ -30,8 +31,8 @@ Pin numbers are Marlin's ATmega1284P digital pins.
 | Y negative paper-feed button | 20 | Z-STOP | Repurposed; Z homing disabled |
 | Freeze / unfreeze switch | 24 | Hotend thermistor input | Temperature sensing disabled |
 | Paper-out sensor | 25 | Bed thermistor input | Temperature sensing disabled |
-| Servo 0, pen lift | 27 | EXP1 pin 1 | Beeper signal; buzzer unavailable |
-| Servo 1, punch | 29 | AUX1 pin 5 | PA2; not a stock LCD connection |
+| Servo 0, punch/cut | 29 | EXT-A2 | PA2; Marlin digital pin 29 |
+| Servo 1, pen selector | 27 | EXP1 pin 1 | Shared with LCD beeper; keep sound disabled |
 | LCD encoder click | 16 | EXP1 pin 2 | |
 | LCD encoder A | 11 | EXP1 pin 3 | |
 | LCD encoder B | 10 | EXP1 pin 5 | |
@@ -45,9 +46,11 @@ Pin numbers are Marlin's ATmega1284P digital pins.
 - Select and start SD jobs with the LCD encoder.
 - Jog buttons issue repeated 5 mm Y moves at `F1200` to feed or reverse the
    strip. They are disabled during SD jobs.
-- Servo commands: `M280 P0 S<angle>` for the pen and `M280 P1 S<angle>` for
-   the punch. Synchronize queued motion with `M400`; allow the configured
-   300 ms servo travel time where needed.
+- Servo commands: `M280 P0 S<angle>` sets the punch/cut tool and
+   `M280 P1 S<angle>` selects a pen. The G-code must issue the required angle
+   before each operation; Marlin does not select tools automatically from Y
+   direction. Synchronize queued motion with `M400`; allow 300 ms for each
+   servo to move.
 - Freeze input (pin 24, active-low) holds step pulses and resumes motion on
    release. It does not pause SD command processing or servo commands.
 - Paper-out (pin 25, active-low) runs `M25` to pause an SD job. Resume from the
@@ -90,8 +93,9 @@ production use.
 - Connect the paper out sensor to pin 25.
 - Pins 24/25 are thermistor inputs repurposed as digital inputs; both
   temperature sensors are disabled.
-- Servo 0 uses the EXP1 beeper signal; servo 1 uses pin 29, not a stock servo
-  header. Power servos from a separate regulated 5 V supply with shared ground.
+- Power both servos from a separate regulated 5 V supply with shared ground.
+- Servo 1 shares EXP1 pin 1 with the LCD beeper. Keep LCD sound disabled; if
+   EEPROM has sound enabled, mute it in the LCD menu and save with `M500`.
 
 ## Build
 
