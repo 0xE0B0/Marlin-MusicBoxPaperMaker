@@ -79,6 +79,10 @@
   #include "../../feature/mixing.h"
 #endif
 
+#if HAS_SERVOS
+  #include "../../module/servo.h"
+#endif
+
 #define X_LABEL_POS      3
 #define X_VALUE_POS     11
 #define XYZ_SPACING     37
@@ -573,7 +577,10 @@ void MarlinUI::draw_status_screen() {
     #endif
 
     #if NUM_AXES
-      const xyz_pos_t lpos = motion.position.asLogical();
+      xyz_pos_t lpos = motion.position.asLogical();
+      #if HAS_SERVOS
+      lpos.z = servo[0].read();
+      #endif
       const bool is_inch = parser.using_inch_units();
     #endif
 

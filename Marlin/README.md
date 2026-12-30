@@ -33,6 +33,7 @@ Pin numbers are Marlin's ATmega1284P digital pins.
 | Paper-out sensor | 25 | Bed thermistor input | Temperature sensing disabled |
 | Servo 0, punch/cut | 29 | EXT-A2 | PA2; Marlin digital pin 29 |
 | Servo 1, pen selector | 27 | EXP1 pin 1 | Shared with LCD beeper; keep sound disabled |
+| Case Light | 12 | Hotbed output | LED light |
 | LCD encoder click | 16 | EXP1 pin 2 | |
 | LCD encoder A | 11 | EXP1 pin 3 | |
 | LCD encoder B | 10 | EXP1 pin 5 | |
@@ -63,9 +64,6 @@ Pin numbers are Marlin's ATmega1284P digital pins.
 - X homes against the X endstop. Y has no endstop, so home X with `G28 X` and
    set the paper's starting position with `G92 Y0` for each strip. Do not issue
    an unqualified `G28`; Y/Z endstop sockets are assigned to the buttons.
-- `INVERT_Y_DIR` is currently `true`. With the paper secured, command a short,
-   slow Y+ move and verify it feeds toward the punch. Change the setting if it
-   moves the strip the wrong way.
 - `X_BED_SIZE` is 80 mm and X min/max software endstops remain enabled. Y min
    and max software endstops are disabled independently. `Y_BED_SIZE` is
    10,000 mm (10 m) nominal geometry, not an enforced Y travel limit. Y travel
@@ -73,8 +71,7 @@ Pin numbers are Marlin's ATmega1284P digital pins.
    limits. Y has no endstop; its position starts from the manually set `Y0`.
 
 `DEFAULT_AXIS_STEPS_PER_UNIT` in `Marlin/Configuration.h` sets X, Y, Z, E0
-steps/mm. Current values are `{ 80, 80, 400, 500 }`; calibrate X and Y before
-production use.
+steps/mm. Current values are `{ 80, 80, 400, 500 }`; calibrate X and Y before use.
 
 1. Secure the paper and clear the tools. Home X (`G28 X`) and set the paper
    origin (`G92 Y0`).

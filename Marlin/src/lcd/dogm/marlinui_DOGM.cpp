@@ -72,6 +72,9 @@
   #include "fontdata/fontdata_6x9_marlin.h"
   #define FONT_STATUSMENU_NAME u8g_font_6x9
 #else
+  #if ENABLED(SHOW_CUSTOM_BOOTSCREEN)
+    #include "fontdata/fontdata_6x9_marlin.h"
+  #endif
   #define FONT_STATUSMENU_NAME MENU_FONT_NAME
 #endif
 
@@ -114,8 +117,10 @@ bool MarlinUI::detected() { return true; }
   #if ENABLED(SHOW_CUSTOM_BOOTSCREEN)
     // Draws a slice of a particular frame of the custom bootscreen, without the u8g loop
     void MarlinUI::draw_custom_bootscreen(const uint8_t frame/*=0*/) {
+      constexpr u8g_uint_t caption_height = 9, caption_ascent = 7, caption_char_width = 6;
+      constexpr bool caption_fits = LCD_PIXEL_HEIGHT >= CUSTOM_BOOTSCREEN_BMPHEIGHT + caption_height;
       constexpr u8g_uint_t left = u8g_uint_t((LCD_PIXEL_WIDTH  - (CUSTOM_BOOTSCREEN_BMPWIDTH)) / 2),
-                            top = u8g_uint_t(CUSTOM_BOOTSCREEN_Y);
+                            top = u8g_uint_t(caption_fits ? LCD_PIXEL_HEIGHT - CUSTOM_BOOTSCREEN_BMPHEIGHT - caption_height : CUSTOM_BOOTSCREEN_Y);
       #if ENABLED(CUSTOM_BOOTSCREEN_INVERTED)
         constexpr u8g_uint_t right = left + CUSTOM_BOOTSCREEN_BMPWIDTH,
                             bottom = top + CUSTOM_BOOTSCREEN_BMPHEIGHT;
@@ -182,6 +187,15 @@ bool MarlinUI::detected() { return true; }
           if (bottom < LCD_PIXEL_HEIGHT) u8g.drawBox(0, bottom, LCD_PIXEL_WIDTH, LCD_PIXEL_HEIGHT - bottom);
         }
       #endif
+
+      if (caption_fits) {
+        constexpr u8g_uint_t caption_width = (sizeof(MACHINE_NAME) - 1) * caption_char_width,
+                              caption_left = caption_width < LCD_PIXEL_WIDTH ? (LCD_PIXEL_WIDTH - caption_width) / 2 : 0,
+                              caption_baseline = top + CUSTOM_BOOTSCREEN_BMPHEIGHT + caption_ascent - 1;
+        u8g.setFont(u8g_font_6x9);
+        lcd_put_u8str(caption_left, caption_baseline, F(MACHINE_NAME));
+        u8g.setFont(MENU_FONT_NAME);
+      }
     }
 
     // Shows the custom bootscreen, with the u8g loop, animations and delays
@@ -282,8 +296,10 @@ bool MarlinUI::detected() { return true; }
   }
 
   void MarlinUI::show_bootscreen() {
-    TERN_(SHOW_CUSTOM_BOOTSCREEN, show_custom_bootscreen());
+    // start with marlin bootscreen, then show our own bootscreen
     show_marlin_bootscreen();
+    safe_delay(BOOTSCREEN_TIMEOUT);
+    TERN_(SHOW_CUSTOM_BOOTSCREEN, show_custom_bootscreen());
   }
 
   void MarlinUI::bootscreen_completion(const millis_t sofar) {
